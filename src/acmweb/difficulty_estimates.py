@@ -62,7 +62,7 @@ def estimate(problem, reference=()):
                 'confidence': 'low', 'method': 'task_distribution_quantile_v1',
                 'source_urls': [ATCODER_MODELS, CF_RATINGS],
                 'native_value': problem.get('atcoder_problem_difficulty'),
-                'reference_count': len(reference), 'statistics_count': problem['atcoder_statistics_population'],
+                'quantile_rating': center, 'reference_count': len(reference), 'statistics_count': problem['atcoder_statistics_population'],
                 'notice': 'AtCoder Problems 非官方估计 difficulty 与本地 CF 官方题库按题目分位对齐，范围 ±400；不是共同选手标定或官方等价，实际难度可能偏离。'}
     points = problem.get('atcoder_points')
     if (platform == 'atcoder' and problem.get('atcoder_points_source') == ATCODER_POINTS

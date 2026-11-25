@@ -48,6 +48,12 @@ def sample(problem):
             'count_kind':s['count_kind'], 'source':source, 'observed_at':stamp}
 
 
+def sample_rating(stats):
+    """Heuristic for this platform's attempted participants or all submissions."""
+    ratio = (stats['rate'] * stats['population'] + 1) / (stats['population'] + 2)
+    return round(max(800, min(3500, 1200 + 400 * math.log2((1-ratio)/ratio))), 2)
+
+
 def score(problem, low, high, reference=()):
     evidence = score_candidate(problem, low, high) if problem.get('platform') == 'codeforces' else estimate(problem, reference)
     evidence = dict(evidence)
@@ -61,8 +67,7 @@ def score(problem, low, high, reference=()):
         # A platform lacking native ratings can still expose a usable, explicitly
         # low-confidence sample estimate. No integer-tag guessing is involved.
         if evidence.get('kind') == 'unknown':
-            ratio = (stats['rate'] * stats['population'] + 1) / (stats['population'] + 2)
-            center = round(max(800, min(3500, 1200 + 400 * math.log2((1-ratio)/ratio))), 2)
+            center = sample_rating(stats)
             evidence.update(kind='estimate',minimum=center,maximum=center,estimated_rating=center,
                 method='source_scoped_success_heuristic_v1',confidence='low',source_urls=[stats['source']],
                 notice='同来源样本通过率的初筛启发式，未按共同选手标定；须AI完整读题评分，不是官方等价。')

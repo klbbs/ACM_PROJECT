@@ -46,3 +46,51 @@ def test_low_confidence_statistics_only_use_final_ai_with_half_up(platform):
            {'confidence': 'low', 'estimated_rating': 1900, 'empirical_rating': 1900}}
     result = display_estimate(row, {'rating': 1800.5})
     assert result['rating'] == 1801 and result['weight_sum'] == 100
+
+
+def test_unrated_gym_can_use_its_complete_standings():
+    row = cf_problem(contest_id=100123)
+    row.update(id='codeforces:100123-A', contest_id=100123, difficulty=None)
+    row['score_evidence'] = score(row, 1800, 1800)
+    result = display_estimate(row, {'rating': 1800})
+    assert [c['key'] for c in result['components']] == ['final_ai_report', 'contest_statistics']
+    assert result['omitted_reasons'] == ['无 CF 官方难度']
+
+
+@pytest.mark.parametrize('center', [800, 1900, 3500])
+def test_atcoder_quantile_uses_unclipped_center(center):
+    from acmweb.difficulty_estimates import ATCODER_MODELS
+    row = dict(id='atcoder:arc196_a', platform='atcoder', contest_id='arc196',
+               atcoder_statistics_source=ATCODER_MODELS, atcoder_statistics_population=4421,
+               atcoder_difficulty_percentile=.6)
+    row['score_evidence'] = score(row, 1800, 1800, [center] * 110)
+    result = display_estimate(row, {'rating': 1800})
+    assert result['components'][1]['rating'] == center
+    assert result['components'][1]['reference_count'] == 110
+    assert result['weight_sum'] == 130
+    assert result['omitted_reasons'] == ['题库尚无本题通过率样本']
+
+
+@pytest.mark.parametrize('platform', ['luogu', 'nowcoder', 'atcoder'])
+def test_sample_term_has_auditable_units_and_ignores_incomplete_data(platform):
+    from acmweb.submission_statistics import AT_SOURCE, NC_SOURCE, statistics
+    contest = 'abc300' if platform == 'atcoder' else 123
+    if platform == 'luogu':
+        raw = statistics(2000, accepted=400, source='https://www.luogu.com.cn/problem/list',
+                         scope='all_time', count_kind='all_submissions')
+    else:
+        source = AT_SOURCE.format(contest=contest) if platform == 'atcoder' else NC_SOURCE
+        raw = statistics(2000, attempted_people=800, accepted_people=400, source=source,
+                         scope='contest', count_kind='all_contest_submissions')
+        raw.update(contest_id=contest, standings_fixed=True)
+    row = dict(platform=platform, contest_id=contest, submission_statistics=raw)
+    row['score_evidence'] = score(row, 1800, 1800)
+    result = display_estimate(row, {'rating': 1800})
+    part = result['components'][1]
+    assert part['numerator'] == 400 and part['population'] == (2000 if platform == 'luogu' else 800)
+    assert result['weight_sum'] == 120
+    if platform == 'atcoder':
+        raw['standings_fixed'] = False
+    else:
+        raw['acceptance_rate'] = .001
+    assert display_estimate(row, {'rating': 1800})['weight_sum'] == 100
